@@ -1,0 +1,61 @@
+services:
+    db:
+        image: postgres:16
+        container_name: subs-db
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: subscriptions
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: postgres
+        ports:
+            - "5432:5432"
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres -d subscriptions"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    api:
+        build:
+            context: .
+            dockerfile: Dockerfile
+            target: api
+        container_name: subs-api
+        restart: unless-stopped
+        env_file:
+            - .env.docker
+        depends_on:
+            db:
+                condition: service_healthy
+        ports:
+            - "8080:8080"
+
+    migrate:
+        build:
+            context: .
+            dockerfile: Dockerfile
+            target: migrate
+        container_name: subs-migrate
+        env_file:
+            - .env.docker
+        depends_on:
+            db:
+                condition: service_healthy
+        profiles:
+            - tools
+
+    swagger-ui:
+        image: swaggerapi/swagger-ui
+        container_name: subs-swagger
+        restart: unless-stopped
+        environment:
+            SWAGGER_JSON: /tmp/openapi.yaml
+        volumes:
+            - ./openapi.yaml:/tmp/openapi.yaml:ro
+        ports:
+            - "8081:8080"
+
+volumes:
+    postgres_data:
